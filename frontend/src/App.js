@@ -8,6 +8,7 @@ import Profile from './pages/Profile';
 import JobSearch from './pages/JobSearch';
 import JobDetails from './pages/JobDetails';
 import Dashboard from './pages/Dashboard';
+import AdminDashboard from './pages/AdminDashboard';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import './styles/App.css';
@@ -27,6 +28,7 @@ function App() {
               <Route path="/jobs" element={<JobSearch />} />
               <Route path="/jobs/:id" element={<JobDetails />} />
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/admin-dashboard" element={<AdminDashboard />} />
             </Routes>
           </div>
         </Router>

@@ -180,6 +180,19 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const scheduleInterview = async (applicationId, interviewData) => {
+    try {
+      const response = await api.put(`/applications/${applicationId}/interview`, interviewData);
+      const updatedApplication = response.data;
+      setApplications(applications.map(app => 
+        app._id === applicationId ? updatedApplication : app
+      ));
+      return updatedApplication;
+    } catch (error) {
+      throw new Error(error.response?.data?.message || 'Failed to schedule interview');
+    }
+  };
+
   const value = {
     user,
     jobs,
@@ -194,6 +207,7 @@ export const AuthProvider = ({ children }) => {
     deleteJob,
     applyForJob,
     updateApplicationStatus,
+    scheduleInterview,
     loadJobs,
     loadApplications
   };

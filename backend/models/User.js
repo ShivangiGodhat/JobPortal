@@ -22,7 +22,7 @@ const userSchema = new mongoose.Schema({
   },
   userType: {
     type: String,
-    enum: ['jobSeeker', 'employer'],
+    enum: ['jobSeeker', 'employer', 'admin'],
     required: true
   },
   // Job Seeker fields

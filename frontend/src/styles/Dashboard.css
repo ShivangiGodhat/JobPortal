@@ -394,18 +394,21 @@
 }
 
 .status-select.status-pending {
-  border-color: #f59e0b;
-  background: rgba(251, 191, 36, 0.1);
+  border-color: #fbbf24;
+  background: linear-gradient(135deg, #fef3c7 0%, #fcd34d 100%);
+  color: #92400e;
 }
 
 .status-select.status-accepted {
   border-color: #10b981;
-  background: rgba(16, 185, 129, 0.1);
+  background: linear-gradient(135deg, #d1fae5 0%, #86efac 100%);
+  color: #065f46;
 }
 
 .status-select.status-rejected {
   border-color: #ef4444;
-  background: rgba(239, 68, 68, 0.1);
+  background: linear-gradient(135deg, #fee2e2 0%, #fca5a5 100%);
+  color: #7f1d1d;
 }
 
 .empty-state {

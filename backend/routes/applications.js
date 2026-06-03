@@ -1,7 +1,7 @@
 const express = require('express');
 const Application = require('../models/Application');
 const Job = require('../models/Job');
-const auth = require('../middleware/auth');
+const { auth } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -20,7 +20,7 @@ router.get('/', auth, async (req, res) => {
 
     const applications = await Application.find(query)
       .populate('jobId')
-      .populate('jobSeekerId', 'fullName email phone address skills experience education')
+      .populate('jobSeekerId', 'fullName email phone address skills experience education resume')
       .sort({ createdAt: -1 });
     
     res.json(applications);
@@ -34,7 +34,7 @@ router.get('/:id', auth, async (req, res) => {
   try {
     const application = await Application.findById(req.params.id)
       .populate('jobId')
-      .populate('jobSeekerId', 'fullName email phone address skills experience education');
+      .populate('jobSeekerId', 'fullName email phone address skills experience education resume');
     
     if (!application) {
       return res.status(404).json({ message: 'Application not found' });
@@ -128,6 +128,62 @@ router.put('/:id/status', auth, async (req, res) => {
     application.status = status;
     await application.save();
     await application.populate('jobSeekerId', 'fullName email');
+
+    res.json(application);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Schedule interview for accepted application (Employer only)
+router.put('/:id/interview', auth, async (req, res) => {
+  try {
+    if (req.user.userType !== 'employer') {
+      return res.status(403).json({ message: 'Only employers can schedule interviews' });
+    }
+
+    const { interviewDate, interviewTime, interviewLocation, interviewLink, interviewAddress, interviewNotes } = req.body;
+
+    const application = await Application.findById(req.params.id).populate('jobId');
+    if (!application) {
+      return res.status(404).json({ message: 'Application not found' });
+    }
+
+    // Check if employer owns the job
+    if (application.jobId.employerId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: 'Not authorized to schedule interview for this application' });
+    }
+
+    // Check if application is accepted
+    if (application.status !== 'Accepted') {
+      return res.status(400).json({ message: 'Can only schedule interviews for accepted applications' });
+    }
+
+    // Validate required fields
+    if (!interviewDate || !interviewTime || !interviewLocation) {
+      return res.status(400).json({ message: 'Interview date, time, and location are required' });
+    }
+
+    // Validate location-specific fields
+    if (interviewLocation === 'Online' && !interviewLink) {
+      return res.status(400).json({ message: 'Interview link is required for online interviews' });
+    }
+
+    if (interviewLocation === 'In-Person' && !interviewAddress) {
+      return res.status(400).json({ message: 'Interview address is required for in-person interviews' });
+    }
+
+    application.interviewScheduled = true;
+    application.interviewDate = new Date(interviewDate);
+    application.interviewTime = interviewTime;
+    application.interviewLocation = interviewLocation;
+    application.interviewLink = interviewLink || '';
+    application.interviewAddress = interviewAddress || '';
+    application.interviewNotes = interviewNotes || '';
+
+    await application.save();
+    await application.populate('jobSeekerId', 'fullName email');
+    await application.populate('jobId', 'title company');
 
     res.json(application);
   } catch (error) {

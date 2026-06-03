@@ -76,7 +76,7 @@ const Profile = () => {
       if (file.type === 'application/pdf' || file.type === 'application/msword' || file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
         setFormData(prev => ({
           ...prev,
-          resume: file.name
+          resume: file // Store the actual file object
         }));
       } else {
         alert('Please upload a PDF or DOC file only');
@@ -121,31 +121,53 @@ const Profile = () => {
       return;
     }
 
-    const profileData = user.userType === 'jobSeeker' 
-      ? {
-          fullName: formData.fullName,
-          email: formData.email,
-          phone: formData.phone,
-          address: formData.address,
-          resume: formData.resume,
-          skills: formData.skills,
-          experience: formData.experience,
-          education: formData.education
-        }
-      : {
-          companyName: formData.companyName,
-          email: formData.companyEmail,
-          companyPhone: formData.companyPhone,
-          companyAddress: formData.companyAddress,
-          contactPersonName: formData.contactPersonName,
-          companyDescription: formData.companyDescription
-        };
+    try {
+      const profileData = user.userType === 'jobSeeker' 
+        ? {
+            fullName: formData.fullName,
+            email: formData.email,
+            phone: formData.phone,
+            address: formData.address,
+            skills: formData.skills,
+            experience: formData.experience,
+            education: formData.education
+          }
+        : {
+            companyName: formData.companyName,
+            email: formData.companyEmail,
+            companyPhone: formData.companyPhone,
+            companyAddress: formData.companyAddress,
+            contactPersonName: formData.contactPersonName,
+            companyDescription: formData.companyDescription
+          };
 
-    const result = await updateProfile(profileData);
-    if (result.success) {
-      setSuccessMessage('Profile updated successfully!');
-    } else {
-      setSuccessMessage(result.error || 'Failed to update profile');
+      // First update profile
+      const result = await updateProfile(profileData);
+      
+      // Then upload resume if it's a file
+      if (user.userType === 'jobSeeker' && formData.resume instanceof File) {
+        const resumeFormData = new FormData();
+        resumeFormData.append('resume', formData.resume);
+        
+        try {
+          const api = require('../utils/api').default;
+          await api.post('/users/upload-resume', resumeFormData, {
+            headers: {
+              'Content-Type': 'multipart/form-data'
+            }
+          });
+        } catch (uploadError) {
+          console.error('Resume upload failed:', uploadError);
+        }
+      }
+
+      if (result.success) {
+        setSuccessMessage('Profile updated successfully!');
+      } else {
+        setSuccessMessage(result.error || 'Failed to update profile');
+      }
+    } catch (error) {
+      setSuccessMessage(error.message || 'An error occurred');
     }
   };
 
@@ -308,7 +330,7 @@ const Profile = () => {
                     onChange={handleFileChange}
                   />
                   {formData.resume && (
-                    <p className="file-info">Selected: {formData.resume}</p>
+                    <p className="file-info">Selected: {formData.resume.name || formData.resume}</p>
                   )}
                 </div>
               </div>

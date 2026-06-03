@@ -20,6 +20,30 @@ const applicationSchema = new mongoose.Schema({
     enum: ['Pending', 'Accepted', 'Rejected'],
     default: 'Pending'
   },
+  interviewScheduled: {
+    type: Boolean,
+    default: false
+  },
+  interviewDate: {
+    type: Date
+  },
+  interviewTime: {
+    type: String
+  },
+  interviewLocation: {
+    type: String,
+    enum: ['Online', 'In-Person'],
+    default: 'Online'
+  },
+  interviewLink: {
+    type: String
+  },
+  interviewAddress: {
+    type: String
+  },
+  interviewNotes: {
+    type: String
+  },
   appliedDate: {
     type: Date,
     default: Date.now

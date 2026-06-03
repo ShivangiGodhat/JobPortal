@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import '../styles/Dashboard.css';
 
 const Dashboard = () => {
-  const { user, jobs, applications, addJob, updateJob, deleteJob, updateApplicationStatus, loadJobs, loadApplications } = useAuth();
+  const { user, jobs, applications, addJob, updateJob, deleteJob, updateApplicationStatus, scheduleInterview, loadJobs, loadApplications } = useAuth();
   const navigate = useNavigate();
   const [showJobForm, setShowJobForm] = useState(false);
   const [editingJob, setEditingJob] = useState(null);
@@ -17,6 +17,16 @@ const Dashboard = () => {
     description: '',
     requirements: ''
   });
+  const [showInterviewForm, setShowInterviewForm] = useState(false);
+  const [interviewApplication, setInterviewApplication] = useState(null);
+  const [interviewFormData, setInterviewFormData] = useState({
+    interviewDate: '',
+    interviewTime: '',
+    interviewLocation: 'Online',
+    interviewLink: '',
+    interviewAddress: '',
+    interviewNotes: ''
+  });
 
   useEffect(() => {
     if (user) {
@@ -27,6 +37,11 @@ const Dashboard = () => {
 
   if (!user) {
     navigate('/login');
+    return null;
+  }
+
+  if (user.userType === 'admin') {
+    navigate('/admin-dashboard');
     return null;
   }
 
@@ -119,6 +134,41 @@ const Dashboard = () => {
     }
   };
 
+  const handleScheduleInterview = (application) => {
+    setInterviewApplication(application);
+    setInterviewFormData({
+      interviewDate: '',
+      interviewTime: '',
+      interviewLocation: 'Online',
+      interviewLink: '',
+      interviewAddress: '',
+      interviewNotes: ''
+    });
+    setShowInterviewForm(true);
+  };
+
+  const handleInterviewFormChange = (e) => {
+    const { name, value } = e.target;
+    setInterviewFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleInterviewSubmit = async (e) => {
+    e.preventDefault();
+    
+    try {
+      await scheduleInterview(interviewApplication._id || interviewApplication.id, interviewFormData);
+      setShowInterviewForm(false);
+      setInterviewApplication(null);
+      loadApplications();
+      alert('Interview scheduled successfully!');
+    } catch (error) {
+      alert(error.message || 'Failed to schedule interview');
+    }
+  };
+
   if (user.userType === 'jobSeeker') {
     return (
       <div className="dashboard-container">
@@ -169,6 +219,27 @@ const Dashboard = () => {
                       </div>
                       <p className="application-location">📍 {job.location}</p>
                       <p className="application-date">Applied: {new Date(application.appliedDate).toLocaleDateString()}</p>
+                      
+                      {application.interviewScheduled && (
+                        <div className="interview-details" style={{ marginTop: '16px', padding: '16px', background: 'var(--bg-secondary)', borderRadius: '8px', border: '1px solid var(--primary-light)' }}>
+                          <h4 style={{ color: 'var(--primary-color)', marginBottom: '12px' }}>🎯 Interview Scheduled</h4>
+                          <div style={{ display: 'grid', gap: '8px', fontSize: '14px' }}>
+                            <p><strong>Date:</strong> {new Date(application.interviewDate).toLocaleDateString()}</p>
+                            <p><strong>Time:</strong> {application.interviewTime}</p>
+                            <p><strong>Location:</strong> {application.interviewLocation}</p>
+                            {application.interviewLocation === 'Online' && application.interviewLink && (
+                              <p><strong>Meeting Link:</strong> <a href={application.interviewLink} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary-color)' }}>{application.interviewLink}</a></p>
+                            )}
+                            {application.interviewLocation === 'In-Person' && application.interviewAddress && (
+                              <p><strong>Address:</strong> {application.interviewAddress}</p>
+                            )}
+                            {application.interviewNotes && (
+                              <p><strong>Notes:</strong> {application.interviewNotes}</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                      
                       <Link to={`/jobs/${job._id || job.id}`} className="btn btn-small">View Job</Link>
                     </div>
                   );
@@ -333,6 +404,115 @@ const Dashboard = () => {
             </div>
           )}
 
+          {showInterviewForm && interviewApplication && (
+            <div className="job-form-card">
+              <h3>Schedule Interview</h3>
+              <p style={{ marginBottom: '20px', color: 'var(--text-secondary)' }}>
+                Schedule an interview for <strong>{interviewApplication.jobSeekerId?.fullName || 'Job Seeker'}</strong> 
+                for the position: <strong>{interviewApplication.jobId?.title || 'Job Position'}</strong>
+              </p>
+              <form onSubmit={handleInterviewSubmit}>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label htmlFor="interviewDate">Interview Date *</label>
+                    <input
+                      type="date"
+                      id="interviewDate"
+                      name="interviewDate"
+                      value={interviewFormData.interviewDate}
+                      onChange={handleInterviewFormChange}
+                      min={new Date().toISOString().split('T')[0]}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="interviewTime">Interview Time *</label>
+                    <input
+                      type="time"
+                      id="interviewTime"
+                      name="interviewTime"
+                      value={interviewFormData.interviewTime}
+                      onChange={handleInterviewFormChange}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="interviewLocation">Interview Location *</label>
+                  <select
+                    id="interviewLocation"
+                    name="interviewLocation"
+                    value={interviewFormData.interviewLocation}
+                    onChange={handleInterviewFormChange}
+                    required
+                  >
+                    <option value="Online">Online (Video Call)</option>
+                    <option value="In-Person">In-Person</option>
+                  </select>
+                </div>
+
+                {interviewFormData.interviewLocation === 'Online' && (
+                  <div className="form-group">
+                    <label htmlFor="interviewLink">Meeting Link *</label>
+                    <input
+                      type="url"
+                      id="interviewLink"
+                      name="interviewLink"
+                      value={interviewFormData.interviewLink}
+                      onChange={handleInterviewFormChange}
+                      placeholder="https://meet.google.com/..."
+                      required
+                    />
+                  </div>
+                )}
+
+                {interviewFormData.interviewLocation === 'In-Person' && (
+                  <div className="form-group">
+                    <label htmlFor="interviewAddress">Interview Address *</label>
+                    <input
+                      type="text"
+                      id="interviewAddress"
+                      name="interviewAddress"
+                      value={interviewFormData.interviewAddress}
+                      onChange={handleInterviewFormChange}
+                      placeholder="Office address or location"
+                      required
+                    />
+                  </div>
+                )}
+
+                <div className="form-group">
+                  <label htmlFor="interviewNotes">Additional Notes</label>
+                  <textarea
+                    id="interviewNotes"
+                    name="interviewNotes"
+                    value={interviewFormData.interviewNotes}
+                    onChange={handleInterviewFormChange}
+                    rows="3"
+                    placeholder="Any special instructions or notes for the candidate..."
+                  />
+                </div>
+
+                <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
+                  <button type="submit" className="btn btn-primary">
+                    📅 Schedule Interview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowInterviewForm(false);
+                      setInterviewApplication(null);
+                    }}
+                    className="btn btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
           {userJobs.length > 0 ? (
             <div className="jobs-list">
               {userJobs.map(job => (
@@ -403,7 +583,67 @@ const Dashboard = () => {
                         <p>{application.coverLetter}</p>
                       </div>
                     )}
-                    <p className="application-date">Applied: {new Date(application.appliedDate).toLocaleDateString()}</p>
+                    {jobSeeker.resume && (
+                      <div className="application-resume" style={{ marginTop: '12px', padding: '12px', background: 'var(--bg-secondary)', borderRadius: '8px', border: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div>
+                          <strong>Resume:</strong> 
+                          <span style={{ marginLeft: '8px', color: 'var(--primary-color)' }}>
+                            📄 {jobSeeker.resume}
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => {
+                            // Use the public download endpoint
+                            const downloadUrl = `http://localhost:5000/api/users/resume/download/${jobSeeker._id}`;
+                            window.location.href = downloadUrl;
+                          }}
+                          style={{
+                            padding: '6px 12px',
+                            backgroundColor: 'var(--primary-color)',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '4px',
+                            cursor: 'pointer',
+                            fontSize: '14px'
+                          }}
+                        >
+                          ⬇️ Download
+                        </button>
+                      </div>
+                    )}
+                    
+                    {application.interviewScheduled && (
+                      <div className="interview-details" style={{ marginTop: '16px', padding: '16px', background: 'var(--bg-secondary)', borderRadius: '8px', border: '1px solid var(--primary-light)' }}>
+                        <h4 style={{ color: 'var(--primary-color)', marginBottom: '12px' }}>🎯 Interview Scheduled</h4>
+                        <div style={{ display: 'grid', gap: '8px', fontSize: '14px' }}>
+                          <p><strong>Date:</strong> {new Date(application.interviewDate).toLocaleDateString()}</p>
+                          <p><strong>Time:</strong> {application.interviewTime}</p>
+                          <p><strong>Location:</strong> {application.interviewLocation}</p>
+                          {application.interviewLocation === 'Online' && application.interviewLink && (
+                            <p><strong>Meeting Link:</strong> <a href={application.interviewLink} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary-color)' }}>{application.interviewLink}</a></p>
+                          )}
+                          {application.interviewLocation === 'In-Person' && application.interviewAddress && (
+                            <p><strong>Address:</strong> {application.interviewAddress}</p>
+                          )}
+                          {application.interviewNotes && (
+                            <p><strong>Notes:</strong> {application.interviewNotes}</p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    
+                    <div style={{ marginTop: '16px', display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <p className="application-date">Applied: {new Date(application.appliedDate).toLocaleDateString()}</p>
+                      {application.status === 'Accepted' && !application.interviewScheduled && (
+                        <button
+                          onClick={() => handleScheduleInterview(application)}
+                          className="btn btn-small"
+                          style={{ backgroundColor: 'var(--success-color)', color: 'white' }}
+                        >
+                          📅 Schedule Interview
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
